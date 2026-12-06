@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="NEP-API: Live Air Quality Monitoring & Forecast Platform for citizens, students, staff, and administrators.">
+    <meta name="description" content="NEP-API: Live Air Quality Monitoring & Forecast Platform for citizens, students, and staff.">
     <title>NEP-API | Air Quality & Forecast Dashboard</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,10 +39,6 @@
                 <button id="theme-toggle" class="icon-btn" aria-label="Toggle dark/light theme" title="Toggle Theme">
                     <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
                     <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                </button>
-                <button id="admin-modal-btn" class="btn btn-outline" aria-haspopup="dialog">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    <span>Admin</span>
                 </button>
             </div>
         </div>
@@ -139,65 +135,6 @@
 
     </main>
 
-    <!-- Admin Access & Update Modal -->
-    <div id="admin-modal" class="modal-backdrop" aria-hidden="true">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-            <button id="modal-close" class="modal-close-btn" aria-label="Close modal">&times;</button>
-            
-            <!-- Auth View -->
-            <div id="admin-auth-view" class="modal-view active">
-                <h2 id="modal-title" class="modal-title">Admin Authentication</h2>
-                <p class="modal-subtitle">Login to update real-time sensor measurements</p>
-                <form id="admin-login-form" novalidate>
-                    <div class="form-group">
-                        <label for="admin-email">Admin Email</label>
-                        <input type="email" id="admin-email" required placeholder="admin@nep-api.org">
-                        <span class="error-msg" id="email-error"></span>
-                    </div>
-                    <div class="form-group">
-                        <label for="admin-password">Password</label>
-                        <input type="password" id="admin-password" required placeholder="••••••••">
-                        <span class="error-msg" id="password-error"></span>
-                    </div>
-                    <button type="submit" class="btn btn-primary full-width">Sign In</button>
-                </form>
-            </div>
-
-            <!-- Admin Data Input View -->
-            <div id="admin-data-view" class="modal-view">
-                <div class="modal-header-badge">Admin Session Active</div>
-                <h2 class="modal-title">Update Station Sensor Data</h2>
-                <form id="aqi-update-form" novalidate>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="input-aqi">AQI Score (0 - 500)</label>
-                            <input type="number" id="input-aqi" min="0" max="500" required>
-                            <span class="error-msg" id="aqi-error"></span>
-                        </div>
-                        <div class="form-group">
-                            <label for="input-pm25">PM2.5 (µg/m³)</label>
-                            <input type="number" step="0.1" id="input-pm25" min="0" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="input-pm10">PM10 (µg/m³)</label>
-                            <input type="number" step="0.1" id="input-pm10" min="0" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="input-no2">NO₂ (ppb)</label>
-                            <input type="number" step="0.1" id="input-no2" min="0" required>
-                        </div>
-                    </div>
-                    <div class="form-actions">
-                        <button type="button" id="admin-logout-btn" class="btn btn-outline">Logout</button>
-                        <button type="submit" class="btn btn-primary">Publish Update</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <!-- Application Footer -->
     <footer class="app-footer">
         <div class="footer-container">
@@ -208,4 +145,4 @@
 
     <script src="index.js"></script>
 </body>
-</html>
+                            </html>
