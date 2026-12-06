@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="NEP-API: Live Air Quality Monitoring & Forecast Platform for citizens, students, staff, and administrators.">
+    <title>NEP-API | Air Quality & Forecast Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <!-- Skip to main content for accessibility -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <!-- Application Header -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
+                        <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
+                        <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>NEP-API</h1>
+                    <span class="brand-tagline">Air Quality and Forecast Platform</span>
+                </div>
+            </div>
+
+            <!-- Global Controls -->
+            <div class="header-actions">
+                <button id="theme-toggle" class="icon-btn" aria-label="Toggle dark/light theme" title="Toggle Theme">
+                    <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <button id="admin-modal-btn" class="btn btn-outline" aria-haspopup="dialog">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span>Admin</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main id="main-content" class="dashboard-container">
+        
+        <!-- Search & Station Selector -->
+        <section class="controls-bar" aria-label="Location and Filters">
+            <div class="search-group">
+                <label for="station-select" class="sr-only">Select Monitoring Station</label>
+                <div class="select-wrapper">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <select id="station-select">
+                        <option value="station-1">Ipil</option>
+                        <option value="station-2">Liloy</option>
+                        <option value="station-3">Plaridel</option>
+                    </select>
+                </div>
+            </div>
+            <div class="status-indicator" id="live-status">
+                <span class="pulse-dot"></span>
+                <span>Live Feed Updated: <time id="last-update-time">Just now</time></span>
+            </div>
+        </section>
+
+        <!-- Current Air Quality Hero Banner -->
+        <section class="hero-status-card" id="hero-card" aria-labelledby="aqi-heading">
+            <div class="hero-main">
+                <span class="badge-category" id="user-role-badge">Public View</span>
+                <h2 id="aqi-heading" class="sr-only">Current Air Quality Summary</h2>
+                <div class="aqi-score-container">
+                    <div class="aqi-number" id="current-aqi">42</div>
+                    <div class="aqi-details">
+                        <span class="aqi-unit">AQI (US)</span>
+                        <div class="aqi-status-tag status-good" id="aqi-status-text">Good</div>
+                    </div>
+                </div>
+                <p class="aqi-recommendation" id="aqi-advice">
+                    Air quality is satisfactory, and air pollution poses little or no risk. Enjoy your outdoor activities!
+                </p>
+            </div>
+
+            <div class="metrics-grid" aria-label="Key Pollutants">
+                <div class="metric-card">
+                    <span class="metric-title">PM2.5</span>
+                    <span class="metric-value" id="val-pm25">10.2 <small>µg/m³</small></span>
+                    <span class="metric-subtext">Fine Particles</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">PM10</span>
+                    <span class="metric-value" id="val-pm10">24.5 <small>µg/m³</small></span>
+                    <span class="metric-subtext">Coarse Particles</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">NO₂</span>
+                    <span class="metric-value" id="val-no2">12.0 <small>ppb</small></span>
+                    <span class="metric-subtext">Nitrogen Dioxide</span>
+                </div>
+                <div class="metric-card">
+                    <span class="metric-title">O₃</span>
+                    <span class="metric-value" id="val-o3">28.4 <small>ppb</small></span>
+                    <span class="metric-subtext">Ozone</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Analytics & Visualization Section -->
+        <section class="chart-section" aria-labelledby="chart-heading">
+            <div class="chart-header">
+                <div>
+                    <h2 id="chart-heading" class="section-title">Air Quality Trends & 7-Day Forecast</h2>
+                    <p class="section-subtitle">Real-time hourly measurements and predictive values</p>
+                </div>
+                <div class="chart-controls" role="tablist" aria-label="Timeframe Range">
+                    <button class="tab-btn active" role="tab" aria-selected="true" data-range="24h">24 Hours</button>
+                    <button class="tab-btn" role="tab" aria-selected="false" data-range="7d">7 Days</button>
+                    <button class="tab-btn" role="tab" aria-selected="false" data-range="30d">30 Days</button>
+                </div>
+            </div>
+            <div class="chart-wrapper">
+                <canvas id="airQualityChart" aria-label="Air Quality Trend Chart" role="img"></canvas>
+            </div>
+        </section>
+
+        <!-- 7-Day Forecast Cards -->
+        <section class="forecast-section" aria-labelledby="forecast-heading">
+            <h2 id="forecast-heading" class="section-title">Daily Outlook</h2>
+            <div class="forecast-grid" id="forecast-cards-container">
+                <!-- Dynamically rendered via index.js -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Admin Access & Update Modal -->
+    <div id="admin-modal" class="modal-backdrop" aria-hidden="true">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <button id="modal-close" class="modal-close-btn" aria-label="Close modal">&times;</button>
+            
+            <!-- Auth View -->
+            <div id="admin-auth-view" class="modal-view active">
+                <h2 id="modal-title" class="modal-title">Admin Authentication</h2>
+                <p class="modal-subtitle">Login to update real-time sensor measurements</p>
+                <form id="admin-login-form" novalidate>
+                    <div class="form-group">
+                        <label for="admin-email">Admin Email</label>
+                        <input type="email" id="admin-email" required placeholder="admin@nep-api.org">
+                        <span class="error-msg" id="email-error"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-password">Password</label>
+                        <input type="password" id="admin-password" required placeholder="••••••••">
+                        <span class="error-msg" id="password-error"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary full-width">Sign In</button>
+                </form>
+            </div>
+
+            <!-- Admin Data Input View -->
+            <div id="admin-data-view" class="modal-view">
+                <div class="modal-header-badge">Admin Session Active</div>
+                <h2 class="modal-title">Update Station Sensor Data</h2>
+                <form id="aqi-update-form" novalidate>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="input-aqi">AQI Score (0 - 500)</label>
+                            <input type="number" id="input-aqi" min="0" max="500" required>
+                            <span class="error-msg" id="aqi-error"></span>
+                        </div>
+                        <div class="form-group">
+                            <label for="input-pm25">PM2.5 (µg/m³)</label>
+                            <input type="number" step="0.1" id="input-pm25" min="0" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="input-pm10">PM10 (µg/m³)</label>
+                            <input type="number" step="0.1" id="input-pm10" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="input-no2">NO₂ (ppb)</label>
+                            <input type="number" step="0.1" id="input-no2" min="0" required>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" id="admin-logout-btn" class="btn btn-outline">Logout</button>
+                        <button type="submit" class="btn btn-primary">Publish Update</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Footer -->
+    <footer class="app-footer">
+        <div class="footer-container">
+            <p>&copy; 2026 NEP-API Public Air Quality Initiative. All rights reserved.</p>
+            <p class="footer-meta">Compliant with World Health Organization (WHO) & EPA Standards.</p>
+        </div>
+    </footer>
+
+    <script src="index.js"></script>
+</body>
+</html>
