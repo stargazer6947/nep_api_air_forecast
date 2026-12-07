@@ -1,10 +1,10 @@
 /**
  * NEP-API Frontend Platform
- * Concurrent API execution via Promise.all with 3 active Chart.js visualizations.
+ * Concurrent API execution via Promise.all with 3 active Chart.js visualizations
+ * and an At-A-Glance plain-English guide for everyday decisions.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Open-Meteo API Endpoints
     const API_URLS = {
         airQuality: 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=7.31&longitude=125.68&hourly=pm2_5&timezone=Asia%2FManila',
         forecast: 'https://api.open-meteo.com/v1/forecast?latitude=7.31&longitude=125.68&hourly=temperature_2m,precipitation,relative_humidity_2m&timezone=Asia%2FManila&forecast_days=7'
@@ -30,8 +30,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const htmlElement = document.documentElement;
     const themeToggleBtn = document.getElementById('theme-toggle');
     const forecastContainer = document.getElementById('forecast-cards-container');
+    const stripContainer = document.getElementById('hourly-glance-strip');
 
-    // References for all 3 charts
     let chartAirQuality = null;
     let chartTemperature = null;
     let chartHumidityPrecip = null;
@@ -64,6 +64,114 @@ document.addEventListener('DOMContentLoaded', () => {
         return { label: 'Unhealthy', class: 'status-unhealthy', advice: 'Everyone should reduce outdoor activities.' };
     }
 
+    // --- AT-A-GLANCE PLAIN-ENGLISH GUIDE ---
+    function renderAtAGlanceGuide() {
+        const { aqi, labels24h, temp_24h, precip_24h } = state.data;
+        const category = getAQICategory(aqi);
+
+        // 1. Air Safety Card
+        const airHeadlineEl = document.getElementById('glance-air-headline');
+        const airDetailEl = document.getElementById('glance-air-detail');
+        if (aqi <= 50) {
+            airHeadlineEl.textContent = 'Safe for Outdoor Activities';
+            airDetailEl.textContent = 'Air looks clean right now—good for walking, school, or errands.';
+        } else if (aqi <= 100) {
+            airHeadlineEl.textContent = 'Generally Safe (Watch Sensitivity)';
+            airDetailEl.textContent = 'Fair air quality; sensitive people may feel mild irritation.';
+        } else {
+            airHeadlineEl.textContent = 'Use Caution / Wear a Mask';
+            airDetailEl.textContent = 'Higher particle levels detected; keep long outdoor stays brief.';
+        }
+
+        // 2. Rain Timing Card
+        const rainHeadlineEl = document.getElementById('glance-rain-headline');
+        const rainDetailEl = document.getElementById('glance-rain-detail');
+        const rainySlots = [];
+
+        for (let i = 0; i < precip_24h.length; i++) {
+            if ((precip_24h[i] || 0) >= 0.2) {
+                rainySlots.push({
+                    time: labels24h[i] || `Hour ${i + 1}`,
+                    mm: precip_24h[i]
+                });
+            }
+        }
+
+        if (rainySlots.length === 0) {
+            rainHeadlineEl.textContent = 'Mostly Dry Today';
+            rainDetailEl.textContent = 'No notable rain expected over the next 24 hours.';
+        } else {
+            const firstRain = rainySlots[0];
+            const rainType = firstRain.mm >= 2.5 ? 'Rain' : 'Light rain / drizzle';
+            rainHeadlineEl.textContent = `${rainType} around ${firstRain.time}`;
+            rainDetailEl.textContent = `Rain appears in ${rainySlots.length} hour slot(s) today—bring an umbrella.`;
+        }
+
+        // 3. Sunny / Warmest Time Card
+        const sunHeadlineEl = document.getElementById('glance-sun-headline');
+        const sunDetailEl = document.getElementById('glance-sun-detail');
+        let warmestTemp = -Infinity;
+        let warmestIndex = 0;
+
+        for (let i = 0; i < temp_24h.length; i++) {
+            if (temp_24h[i] > warmestTemp) {
+                warmestTemp = temp_24h[i];
+                warmestIndex = i;
+            }
+        }
+
+        if (warmestTemp > -Infinity) {
+            const peakTime = labels24h[warmestIndex] || `Hour ${warmestIndex + 1}`;
+            const heatNote = warmestTemp >= 31 ? 'Warm / sunny peak—drink water.' : 'Mild to warm daylight hours.';
+            sunHeadlineEl.textContent = `Warmest around ${peakTime} (${warmestTemp.toFixed(0)}°C)`;
+            sunDetailEl.textContent = heatNote;
+        }
+
+        // 4. Upcoming Hours Strip (6 evenly spaced slots across the next 24h)
+        if (stripContainer && labels24h.length) {
+            const slotHtml = [];
+            for (let step = 0; step < 6; step++) {
+                const idx = Math.min(labels24h.length - 1, step * 4);
+                const t = labels24h[idx];
+                const temp = temp_24h[idx] ?? 0;
+                const rain = precip_24h[idx] ?? 0;
+
+                let icon = '☀️';
+                let weatherWord = 'Sunny / Clear';
+                if (rain >= 2.5) {
+                    icon = '🌧️';
+                    weatherWord = 'Rainy';
+                } else if (rain >= 0.2) {
+                    icon = '🌦️';
+                    weatherWord = 'Light Rain';
+                } else if (temp < 26) {
+                    icon = '⛅';
+                    weatherWord = 'Cooler / Cloudy';
+                }
+
+                slotHtml.push(`
+                    <div class="timeline-slot">
+                        <span class="slot-time">${t}</span>
+                        <span class="slot-icon" aria-hidden="true">${icon}</span>
+                        <span class="slot-label">${weatherWord}</span>
+                        <span class="slot-sub">${Math.round(temp)}°C · ${rain > 0 ? rain.toFixed(1) + 'mm' : 'Dry'}</span>
+                    </div>
+                `);
+            }
+            stripContainer.innerHTML = slotHtml.join('');
+        }
+
+        // 5. Everyday Action Pills
+        const commuteEl = document.getElementById('action-commute');
+        const exerciseEl = document.getElementById('action-exercise');
+        const laundryEl = document.getElementById('action-laundry');
+
+        const soonRain = rainySlots.some((r, idx) => idx < 4);
+        commuteEl.textContent = soonRain ? '☂️ Bring Umbrella' : '✅ Dry & Clear';
+        exerciseEl.textContent = aqi <= 100 ? `✅ ${category.label}` : '⚠️ Take Care';
+        laundryEl.textContent = rainySlots.length > 0 ? '⚠️ Rain Risk Today' : '☀️ Good for Drying';
+    }
+
     // --- PROMISE.ALL CONCURRENT FETCH WITH ERROR HANDLING ---
     async function fetchLiveApiData() {
         try {
@@ -79,17 +187,15 @@ document.addEventListener('DOMContentLoaded', () => {
             const aqData = await aqResponse.json();
             const forecastData = await forecastResponse.json();
 
-            // Air Quality Processing
             const rawTimes = aqData.hourly?.time || [];
             const rawPm25 = aqData.hourly?.pm2_5 || [];
 
-            const labels24h = rawTimes.slice(0, 24).map((iso) => 
+            const labels24h = rawTimes.slice(0, 24).map((iso) =>
                 new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             );
             const pm25_24h = rawPm25.slice(0, 24).map((val) => (val === null || val === undefined ? 0 : Number(val)));
             const latestPm25 = [...rawPm25].reverse().find((val) => val !== null && val !== undefined) ?? pm25_24h[0] ?? 0;
 
-            // Weather Forecast Processing
             const temps = forecastData.hourly?.temperature_2m || [];
             const humids = forecastData.hourly?.relative_humidity_2m || [];
             const precips = forecastData.hourly?.precipitation || [];
@@ -102,13 +208,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
             state.data.labels24h = labels24h;
             state.data.pm25_24h = pm25_24h;
-            state.data.temp_24h = temps.slice(0, 24).map(v => v ?? 0);
-            state.data.humidity_24h = humids.slice(0, 24).map(v => v ?? 0);
-            state.data.precip_24h = precips.slice(0, 24).map(v => v ?? 0);
+            state.data.temp_24h = temps.slice(0, 24).map((v) => (v === null || v === undefined ? 0 : Number(v)));
+            state.data.humidity_24h = humids.slice(0, 24).map((v) => (v === null || v === undefined ? 0 : Number(v)));
+            state.data.precip_24h = precips.slice(0, 24).map((v) => (v === null || v === undefined ? 0 : Number(v)));
 
             state.data.aqi = pm25ToApproxAqi(state.data.pm25);
             state.data.dailyForecast = build7DaySummary(fcTimes, temps, precips);
 
+            renderAtAGlanceGuide();
             updateDashboardUI();
             renderForecast();
             updateAllCharts();
@@ -193,7 +300,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const gridColor = isDark ? '#1E293B' : '#E2E8F0';
         const textColor = isDark ? '#94A3B8' : '#475569';
 
-        // Chart 1: PM2.5 Air Quality Chart
         const ctx1 = document.getElementById('airQualityChart').getContext('2d');
         chartAirQuality = new Chart(ctx1, {
             type: 'line',
@@ -212,7 +318,6 @@ document.addEventListener('DOMContentLoaded', () => {
             options: getCommonChartOptions(gridColor, textColor)
         });
 
-        // Chart 2: Hourly Temperature Chart
         const ctx2 = document.getElementById('tempChart').getContext('2d');
         chartTemperature = new Chart(ctx2, {
             type: 'line',
@@ -231,7 +336,6 @@ document.addEventListener('DOMContentLoaded', () => {
             options: getCommonChartOptions(gridColor, textColor)
         });
 
-        // Chart 3: Humidity & Precipitation Combo Chart
         const ctx3 = document.getElementById('humidityPrecipChart').getContext('2d');
         chartHumidityPrecip = new Chart(ctx3, {
             type: 'line',
@@ -285,17 +389,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateAllCharts() {
         if (!chartAirQuality || !chartTemperature || !chartHumidityPrecip) return;
 
-        // Chart 1
         chartAirQuality.data.labels = state.data.labels24h;
         chartAirQuality.data.datasets[0].data = state.data.pm25_24h;
         chartAirQuality.update();
 
-        // Chart 2
         chartTemperature.data.labels = state.data.labels24h;
         chartTemperature.data.datasets[0].data = state.data.temp_24h;
         chartTemperature.update();
 
-        // Chart 3
         chartHumidityPrecip.data.labels = state.data.labels24h;
         chartHumidityPrecip.data.datasets[0].data = state.data.humidity_24h;
         chartHumidityPrecip.data.datasets[1].data = state.data.precip_24h;
@@ -324,4 +425,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initAllCharts();
     fetchLiveApiData();
+    
+    // Automatically fetch fresh Open-Meteo data every 15 minutes (900,000 ms)
+setInterval(fetchLiveApiData, 900000);
+    
 });
