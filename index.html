@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="NEP-API: Live Air Quality Monitoring & Weather Forecast Platform for citizens, students, and staff.">
+    <meta name="description" content="NEP-API: Live Air Quality Monitoring & Forecast Platform for citizens, students, and staff.">
     <title>NEP-API | Air Quality & Forecast Dashboard</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,6 +62,69 @@
             <div class="status-indicator" id="live-status">
                 <span class="pulse-dot"></span>
                 <span>Live Feed Updated: <time id="last-update-time">Just now</time></span>
+            </div>
+        </section>
+
+        <!-- OPTION A: At-A-Glance Everyday Guide -->
+        <section class="glance-section" aria-labelledby="glance-heading">
+            <div class="glance-header">
+                <span class="badge-category">At A Glance</span>
+                <h2 id="glance-heading" class="section-title">Quick Answers: Air Safety, Rain & Sun Today</h2>
+                <p class="section-subtitle">Plain-English guide for quick decisions without reading technical units</p>
+            </div>
+
+            <!-- 3 Big One-Glance Cards -->
+            <div class="glance-cards">
+                <div class="glance-card">
+                    <span class="glance-icon" aria-hidden="true">🌬️</span>
+                    <div class="glance-content">
+                        <span class="glance-label">Is the air safe right now?</span>
+                        <strong class="glance-headline" id="glance-air-headline">Checking air...</strong>
+                        <p class="glance-detail" id="glance-air-detail">Reading live particle levels.</p>
+                    </div>
+                </div>
+
+                <div class="glance-card">
+                    <span class="glance-icon" aria-hidden="true">☂️</span>
+                    <div class="glance-content">
+                        <span class="glance-label">Will it rain &amp; when?</span>
+                        <strong class="glance-headline" id="glance-rain-headline">Checking rain...</strong>
+                        <p class="glance-detail" id="glance-rain-detail">Scanning 24-hour rainfall forecast.</p>
+                    </div>
+                </div>
+
+                <div class="glance-card">
+                    <span class="glance-icon" aria-hidden="true">☀️</span>
+                    <div class="glance-content">
+                        <span class="glance-label">Sunny / warmest time</span>
+                        <strong class="glance-headline" id="glance-sun-headline">Checking heat...</strong>
+                        <p class="glance-detail" id="glance-sun-detail">Scanning hourly temperature trend.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hour-by-Hour Visual Strip -->
+            <div class="timeline-block">
+                <h3 class="timeline-title">Upcoming Hours Strip</h3>
+                <div class="timeline-strip" id="hourly-glance-strip">
+                    <!-- Dynamically rendered via index.js -->
+                </div>
+            </div>
+
+            <!-- Everyday Action Checks -->
+            <div class="action-grid">
+                <div class="action-pill">
+                    <span>🚶 Commute / Walking</span>
+                    <strong id="action-commute">Checking...</strong>
+                </div>
+                <div class="action-pill">
+                    <span>🏃 Outdoor Exercise</span>
+                    <strong id="action-exercise">Checking...</strong>
+                </div>
+                <div class="action-pill">
+                    <span>👕 Drying Clothes Outside</span>
+                    <strong id="action-laundry">Checking...</strong>
+                </div>
             </div>
         </section>
 
@@ -145,7 +208,7 @@
             <article class="chart-section" aria-labelledby="chart3-heading">
                 <div class="chart-header">
                     <div>
-                        <h2 id="chart3-heading" class="section-title">3. Humidity & Precipitation Forecast</h2>
+                        <h2 id="chart3-heading" class="section-title">3. Humidity &amp; Precipitation Forecast</h2>
                         <p class="section-subtitle">Data Source: Open-Meteo Weather Forecast API</p>
                     </div>
                 </div>
@@ -153,7 +216,7 @@
                     <canvas id="humidityPrecipChart" aria-label="Humidity and Rain Combination Chart" role="img"></canvas>
                 </div>
                 <p class="chart-description">
-                    <strong>Why this chart:</strong> High relative humidity traps atmospheric pollutants near ground level, while rain helps wash particulate matter out of the air. Displaying humidity alongside precipitation gives users a complete picture of atmospheric moisture and wash-out trends.
+                    <strong>Why this chart:</strong> High relative humidity traps airborne particulates near ground level, while rain helps wash particulate matter out of the air. Displaying humidity alongside precipitation gives users a complete picture of atmospheric moisture and wash-out trends.
                 </p>
             </article>
 
@@ -173,10 +236,10 @@
     <footer class="app-footer">
         <div class="footer-container">
             <p>&copy; 2026 NEP-API Public Air Quality Initiative. All rights reserved.</p>
-            <p class="footer-meta">Powered by Open-Meteo Air Quality & Weather Forecast APIs.</p>
+            <p class="footer-meta">Powered by Open-Meteo Air Quality &amp; Weather Forecast APIs.</p>
         </div>
     </footer>
 
     <script src="index.js"></script>
 </body>
-        </html>
+    </html>
