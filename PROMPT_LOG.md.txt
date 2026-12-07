@@ -1,0 +1,42 @@
+# NEP-API Development & Prompt Engineering Log
+
+This document tracks the iterative design, user research, architecture decisions, and prompt conversations used to build the NEP-API Public Air Quality & Forecast Platform.
+
+---
+
+## Iteration 1: Initial Vision & Project Architecture
+- **Goal**: Establish core theme (`#8C11A2` + `#1591F3`), dark mode switch, responsive UI, initial Chart.js visualization, and mock Admin portal.
+- **Outcome**: Created base frontend architecture (`index.html`, `index.css`, `index.js`).
+
+---
+
+## Iteration 2: Integrating Real Open-Meteo APIs
+- **Goal**: Replace hard-coded placeholder arrays with real-time Open-Meteo data for Ipil (`latitude=7.31&longitude=125.68`).
+- **Data Sources Integrated**:
+  1. **Air Quality API**: `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=7.31&longitude=125.68&hourly=pm2_5&timezone=Asia%2FManila`
+  2. **Weather Forecast API**: `https://api.open-meteo.com/v1/forecast?latitude=7.31&longitude=125.68&hourly=temperature_2m,precipitation,relative_humidity_2m&timezone=Asia%2FManila&forecast_days=7`
+- **Technical Improvement**: Implemented `Promise.all` concurrent fetching with fallback error messages.
+
+---
+
+## Iteration 3: Scope Refinement & Removing Admin Portal
+- **User Insight**: Since Open-Meteo acts as the real-time upstream data manager, manual admin overrides were unnecessary for a public dashboard.
+- **Refinement**: Safely removed Admin login/modal DOM structures and CSS styles without breaking Flexbox/Grid responsive alignments.
+
+---
+
+## Iteration 4: Rubric Alignment (3 Charts & Explanatory Rationale)
+- **Rubric Requirements Addressed**:
+  - Expanded from 1 to 3 distinct charts (`PM2.5`, `Temperature`, `Humidity & Precipitation`).
+  - Added dedicated explanatory paragraph blocks beneath each chart explaining why each metric matters.
+  - Verified `Promise.all` implementation and explicit user error handling.
+
+---
+
+## Iteration 5: At-A-Glance Everyday Guide (User-Centric UX Upgrade)
+- **UX Insight**: Raw technical numbers ($\text{PM}_{2.5}$, $\mu\text{g/m}^3$, $\text{mm}$) cause user confusion.
+- **Solution**: Added Option A "At-A-Glance" plain-English guide above the hero section:
+  - 3 Decision Cards (*Air Safety*, *Rain Timing*, *Sunny / Warmest Time*).
+  - 6-slot dynamic timeline strip with weather condition icons (☀️, 🌦️, 🌧️, ⛅).
+  - Quick action checks (*Commute*, *Exercise*, *Laundry*).
+  - Logic-driven dynamic JavaScript function `renderAtAGlanceGuide()` that updates automatically as Open-Meteo data changes.
