@@ -1,17 +1,20 @@
 /**
  * NEP-API Frontend Platform
- * Concurrent API execution via Promise.all with 3 active Chart.js visualizations
- * and an At-A-Glance plain-English guide for everyday decisions.
+ * Concurrent API execution via Promise.all with 3 active Chart.js visualizations,
+ * dynamic station switching (Ipil, Liloy, Plaridel), and an At-A-Glance guide.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    const API_URLS = {
-        airQuality: 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=7.31&longitude=125.68&hourly=pm2_5&timezone=Asia%2FManila',
-        forecast: 'https://api.open-meteo.com/v1/forecast?latitude=7.31&longitude=125.68&hourly=temperature_2m,precipitation,relative_humidity_2m&timezone=Asia%2FManila&forecast_days=7'
+    // 1. Monitoring Stations (matches the <option> values in index.html)
+    const STATIONS = {
+        'station-1': { name: 'Ipil', lat: 7.31, lon: 125.68 },
+        'station-2': { name: 'Liloy', lat: 8.11, lon: 122.63 },
+        'station-3': { name: 'Plaridel', lat: 8.61, lon: 123.58 }
     };
 
     const state = {
         theme: localStorage.getItem('nep_theme') || 'light',
+        selectedStation: 'station-1',
         data: {
             aqi: 25,
             pm25: 0,
@@ -27,14 +30,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    // DOM References
     const htmlElement = document.documentElement;
     const themeToggleBtn = document.getElementById('theme-toggle');
+    const stationSelect = document.getElementById('station-select');
+    const lastUpdateEl = document.getElementById('last-update-time');
     const forecastContainer = document.getElementById('forecast-cards-container');
     const stripContainer = document.getElementById('hourly-glance-strip');
 
     let chartAirQuality = null;
     let chartTemperature = null;
     let chartHumidityPrecip = null;
+
+    // --- BUILD DYNAMIC OPEN-METEO URLS FOR SELECTED STATION ---
+    function buildApiUrls(stationKey) {
+        const station = STATIONS[stationKey] || STATIONS['station-1'];
+        const params = `latitude=${station.lat}&longitude=${station.lon}&timezone=Asia%2FManila`;
+
+        return {
+            station,
+            airQuality: `https://air-quality-api.open-meteo.com/v1/air-quality?${params}&hourly=pm2_5`,
+            forecast: `https://api.open-meteo.com/v1/forecast?${params}&hourly=temperature_2m,precipitation,relative_humidity_2m&forecast_days=7`
+        };
+    }
 
     // --- THEME SWITCHER ---
     function initTheme() {
@@ -48,7 +66,18 @@ document.addEventListener('DOMContentLoaded', () => {
         updateChartColors();
     });
 
-    // --- AQI CONVERSION HELPERS ---
+    // --- STATION SELECTOR LISTENER ---
+    if (stationSelect) {
+        stationSelect.addEventListener('change', (e) => {
+            state.selectedStation = e.target.value;
+            // Destroy existing charts before redrawing for the new station
+            destroyAllCharts();
+            initAllCharts();
+            fetchLiveApiData();
+        });
+    }
+
+    // --- AQI & TIME HELPERS ---
     function pm25ToApproxAqi(pm25) {
         const clean = Math.max(0, Number(pm25) || 0);
         if (clean <= 12) return Math.round((clean / 12) * 50);
@@ -64,22 +93,40 @@ document.addEventListener('DOMContentLoaded', () => {
         return { label: 'Unhealthy', class: 'status-unhealthy', advice: 'Everyone should reduce outdoor activities.' };
     }
 
+    // Finds the index in Open-Meteo's hourly.time array closest to the current hour
+    function getCurrentHourIndex(isoTimes) {
+        if (!isoTimes || !isoTimes.length) return 0;
+        const now = Date.now();
+        let closestIdx = 0;
+        let smallestDiff = Infinity;
+
+        for (let i = 0; i < Math.min(isoTimes.length, 48); i++) {
+            const diff = Math.abs(new Date(isoTimes[i]).getTime() - now);
+            if (diff < smallestDiff) {
+                smallestDiff = diff;
+                closestIdx = i;
+            }
+        }
+        return closestIdx;
+    }
+
     // --- AT-A-GLANCE PLAIN-ENGLISH GUIDE ---
     function renderAtAGlanceGuide() {
         const { aqi, labels24h, temp_24h, precip_24h } = state.data;
         const category = getAQICategory(aqi);
+        const stationName = (STATIONS[state.selectedStation] || STATIONS['station-1']).name;
 
         // 1. Air Safety Card
         const airHeadlineEl = document.getElementById('glance-air-headline');
         const airDetailEl = document.getElementById('glance-air-detail');
         if (aqi <= 50) {
-            airHeadlineEl.textContent = 'Safe for Outdoor Activities';
+            airHeadlineEl.textContent = `Safe in ${stationName}`;
             airDetailEl.textContent = 'Air looks clean right now—good for walking, school, or errands.';
         } else if (aqi <= 100) {
-            airHeadlineEl.textContent = 'Generally Safe (Watch Sensitivity)';
+            airHeadlineEl.textContent = `Moderate in ${stationName}`;
             airDetailEl.textContent = 'Fair air quality; sensitive people may feel mild irritation.';
         } else {
-            airHeadlineEl.textContent = 'Use Caution / Wear a Mask';
+            airHeadlineEl.textContent = `Use Caution in ${stationName}`;
             airDetailEl.textContent = 'Higher particle levels detected; keep long outdoor stays brief.';
         }
 
@@ -91,6 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 0; i < precip_24h.length; i++) {
             if ((precip_24h[i] || 0) >= 0.2) {
                 rainySlots.push({
+                    index: i,
                     time: labels24h[i] || `Hour ${i + 1}`,
                     mm: precip_24h[i]
                 });
@@ -99,7 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (rainySlots.length === 0) {
             rainHeadlineEl.textContent = 'Mostly Dry Today';
-            rainDetailEl.textContent = 'No notable rain expected over the next 24 hours.';
+            rainDetailEl.textContent = `No notable rain expected in ${stationName} over the next 24 hours.`;
         } else {
             const firstRain = rainySlots[0];
             const rainType = firstRain.mm >= 2.5 ? 'Rain' : 'Light rain / drizzle';
@@ -166,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const exerciseEl = document.getElementById('action-exercise');
         const laundryEl = document.getElementById('action-laundry');
 
-        const soonRain = rainySlots.some((r, idx) => idx < 4);
+        const soonRain = rainySlots.some((r) => r.index < 6);
         commuteEl.textContent = soonRain ? '☂️ Bring Umbrella' : '✅ Dry & Clear';
         exerciseEl.textContent = aqi <= 100 ? `✅ ${category.label}` : '⚠️ Take Care';
         laundryEl.textContent = rainySlots.length > 0 ? '⚠️ Rain Risk Today' : '☀️ Good for Drying';
@@ -174,14 +222,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- PROMISE.ALL CONCURRENT FETCH WITH ERROR HANDLING ---
     async function fetchLiveApiData() {
+        const { station, airQuality, forecast } = buildApiUrls(state.selectedStation);
+
+        if (lastUpdateEl) {
+            lastUpdateEl.textContent = `Loading ${station.name}...`;
+        }
+
         try {
             const [aqResponse, forecastResponse] = await Promise.all([
-                fetch(API_URLS.airQuality),
-                fetch(API_URLS.forecast)
+                fetch(airQuality),
+                fetch(forecast)
             ]);
 
             if (!aqResponse.ok || !forecastResponse.ok) {
-                throw new Error('One of the Open-Meteo APIs returned an HTTP error.');
+                throw new Error(`HTTP error while fetching ${station.name}`);
             }
 
             const aqData = await aqResponse.json();
@@ -190,39 +244,50 @@ document.addEventListener('DOMContentLoaded', () => {
             const rawTimes = aqData.hourly?.time || [];
             const rawPm25 = aqData.hourly?.pm2_5 || [];
 
-            const labels24h = rawTimes.slice(0, 24).map((iso) =>
-                new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            );
-            const pm25_24h = rawPm25.slice(0, 24).map((val) => (val === null || val === undefined ? 0 : Number(val)));
-            const latestPm25 = [...rawPm25].reverse().find((val) => val !== null && val !== undefined) ?? pm25_24h[0] ?? 0;
-
             const temps = forecastData.hourly?.temperature_2m || [];
             const humids = forecastData.hourly?.relative_humidity_2m || [];
             const precips = forecastData.hourly?.precipitation || [];
             const fcTimes = forecastData.hourly?.time || [];
 
-            state.data.pm25 = Number(Number(latestPm25).toFixed(1));
-            state.data.tempC = temps[0] ?? null;
-            state.data.humidity = humids[0] ?? null;
-            state.data.precipMm = precips[0] ?? null;
+            // Start 24-hour window from the current hour so charts & strip show upcoming hours
+            const nowIdx = getCurrentHourIndex(fcTimes);
+            const sliceEnd = nowIdx + 24;
+
+            const labels24h = fcTimes.slice(nowIdx, sliceEnd).map((iso) =>
+                new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            );
+
+            const pm25_24h = rawPm25
+                .slice(nowIdx, sliceEnd)
+                .map((val) => (val === null || val === undefined ? 0 : Number(val)));
+
+            const currentPm25 = rawPm25[nowIdx] ?? pm25_24h[0] ?? 0;
+
+            state.data.pm25 = Number(Number(currentPm25).toFixed(1));
+            state.data.tempC = temps[nowIdx] ?? null;
+            state.data.humidity = humids[nowIdx] ?? null;
+            state.data.precipMm = precips[nowIdx] ?? null;
 
             state.data.labels24h = labels24h;
             state.data.pm25_24h = pm25_24h;
-            state.data.temp_24h = temps.slice(0, 24).map((v) => (v === null || v === undefined ? 0 : Number(v)));
-            state.data.humidity_24h = humids.slice(0, 24).map((v) => (v === null || v === undefined ? 0 : Number(v)));
-            state.data.precip_24h = precips.slice(0, 24).map((v) => (v === null || v === undefined ? 0 : Number(v)));
+            state.data.temp_24h = temps.slice(nowIdx, sliceEnd).map((v) => (v === null || v === undefined ? 0 : Number(v)));
+            state.data.humidity_24h = humids.slice(nowIdx, sliceEnd).map((v) => (v === null || v === undefined ? 0 : Number(v)));
+            state.data.precip_24h = precips.slice(nowIdx, sliceEnd).map((v) => (v === null || v === undefined ? 0 : Number(v)));
 
             state.data.aqi = pm25ToApproxAqi(state.data.pm25);
             state.data.dailyForecast = build7DaySummary(fcTimes, temps, precips);
 
             renderAtAGlanceGuide();
-            updateDashboardUI();
+            updateDashboardUI(station.name);
             renderForecast();
             updateAllCharts();
         } catch (error) {
             console.error('Error loading Open-Meteo data:', error);
             document.getElementById('aqi-advice').textContent =
-                'Could not reach Open-Meteo right now. Check your internet connection and try again.';
+                `Could not reach Open-Meteo for ${station.name}. Check your internet connection and try again.`;
+            if (lastUpdateEl) {
+                lastUpdateEl.textContent = 'Connection error';
+            }
         }
     }
 
@@ -256,9 +321,14 @@ document.addEventListener('DOMContentLoaded', () => {
         return days;
     }
 
-    function updateDashboardUI() {
+    function updateDashboardUI(stationName) {
         const { aqi, pm25, tempC, humidity, precipMm } = state.data;
         const category = getAQICategory(aqi);
+
+        const roleBadge = document.getElementById('user-role-badge');
+        if (roleBadge) {
+            roleBadge.textContent = `${stationName} · Public View`;
+        }
 
         document.getElementById('current-aqi').textContent = aqi;
         document.getElementById('val-pm25').childNodes[0].nodeValue = `${pm25} `;
@@ -271,10 +341,12 @@ document.addEventListener('DOMContentLoaded', () => {
         statusTag.className = `aqi-status-tag ${category.class}`;
 
         document.getElementById('aqi-advice').textContent = category.advice;
-        document.getElementById('last-update-time').textContent = new Date().toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit'
-        });
+        if (lastUpdateEl) {
+            lastUpdateEl.textContent = `${stationName} · ${new Date().toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit'
+            })}`;
+        }
     }
 
     function renderForecast() {
@@ -294,7 +366,22 @@ document.addEventListener('DOMContentLoaded', () => {
             .join('');
     }
 
-    // --- INITIALIZATION OF 3 SEPARATE CHARTS ---
+    // --- CHART LIFECYCLE (DESTROY & RE-INIT ON STATION CHANGE) ---
+    function destroyAllCharts() {
+        if (chartAirQuality) {
+            chartAirQuality.destroy();
+            chartAirQuality = null;
+        }
+        if (chartTemperature) {
+            chartTemperature.destroy();
+            chartTemperature = null;
+        }
+        if (chartHumidityPrecip) {
+            chartHumidityPrecip.destroy();
+            chartHumidityPrecip = null;
+        }
+    }
+
     function initAllCharts() {
         const isDark = state.theme === 'dark';
         const gridColor = isDark ? '#1E293B' : '#E2E8F0';
@@ -315,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     tension: 0.4
                 }]
             },
-            options: getCommonChartOptions(gridColor, textColor)
+            options: getCommonChartOptions(gridColor, textColor, 'PM2.5 (µg/m³)')
         });
 
         const ctx2 = document.getElementById('tempChart').getContext('2d');
@@ -333,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     tension: 0.4
                 }]
             },
-            options: getCommonChartOptions(gridColor, textColor)
+            options: getCommonChartOptions(gridColor, textColor, 'Temperature (°C)')
         });
 
         const ctx3 = document.getElementById('humidityPrecipChart').getContext('2d');
@@ -361,27 +448,56 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 ]
             },
+
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { labels: { color: textColor } } },
                 scales: {
-                    x: { grid: { color: gridColor }, ticks: { color: textColor } },
-                    y: { type: 'linear', position: 'left', grid: { color: gridColor }, ticks: { color: textColor }, suggestedMin: 0, suggestedMax: 100 },
-                    y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { color: textColor }, suggestedMin: 0 }
+                    x: {
+                        grid: { color: gridColor },
+                        ticks: { color: textColor },
+                        title: { display: true, text: 'Time (Asia/Manila)', color: textColor }
+                    },
+                    y: {
+                        type: 'linear',
+                        position: 'left',
+                        grid: { color: gridColor },
+                        ticks: { color: textColor },
+                        title: { display: true, text: 'Humidity (%)', color: textColor },
+                        suggestedMin: 0,
+                        suggestedMax: 100
+                    },
+                    y1: {
+                        type: 'linear',
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        ticks: { color: textColor },
+                        title: { display: true, text: 'Precipitation (mm)', color: textColor },
+                        suggestedMin: 0
+                    }
                 }
             }
         });
     }
 
-    function getCommonChartOptions(gridColor, textColor) {
+    function getCommonChartOptions(gridColor, textColor, yAxisLabel) {
         return {
             responsive: true,
             maintainAspectRatio: false,
             plugins: { legend: { labels: { color: textColor } } },
             scales: {
-                x: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Inter' } } },
-                y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Inter' } }, suggestedMin: 0 }
+                x: {
+                    grid: { color: gridColor },
+                    ticks: { color: textColor, font: { family: 'Inter' } },
+                    title: { display: true, text: 'Time (Asia/Manila)', color: textColor }
+                },
+                y: {
+                    grid: { color: gridColor },
+                    ticks: { color: textColor, font: { family: 'Inter' } },
+                    title: { display: true, text: yAxisLabel, color: textColor },
+                    suggestedMin: 0
+                }
             }
         };
     }
@@ -413,9 +529,15 @@ document.addEventListener('DOMContentLoaded', () => {
             chart.options.plugins.legend.labels.color = textColor;
             chart.options.scales.x.grid.color = gridColor;
             chart.options.scales.x.ticks.color = textColor;
+            if (chart.options.scales.x.title) chart.options.scales.x.title.color = textColor;
             if (chart.options.scales.y) {
                 chart.options.scales.y.grid.color = gridColor;
                 chart.options.scales.y.ticks.color = textColor;
+                if (chart.options.scales.y.title) chart.options.scales.y.title.color = textColor;
+            }
+            if (chart.options.scales.y1 && chart.options.scales.y1.title) {
+                chart.options.scales.y1.title.color = textColor;
+                chart.options.scales.y1.ticks.color = textColor;
             }
             chart.update();
         });
@@ -425,8 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     initAllCharts();
     fetchLiveApiData();
-    
+
     // Automatically fetch fresh Open-Meteo data every 15 minutes (900,000 ms)
-setInterval(fetchLiveApiData, 900000);
-    
+    setInterval(fetchLiveApiData, 900000);
 });
